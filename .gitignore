@@ -1,0 +1,15 @@
+# 敏感文件（严禁提交）
+*.secret
+cf_optimize.secret
+
+# 运行态产物（测速后生成，严禁提交）
+result.csv
+state.json
+history.json
+cf-status.html
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+*.swp
+*~
