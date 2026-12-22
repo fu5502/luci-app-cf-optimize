@@ -6,7 +6,6 @@ cf_optimize.secret
 result.csv
 state.json
 history.json
-cf-status.html
 
 # 系统 / 编辑器
 .DS_Store
