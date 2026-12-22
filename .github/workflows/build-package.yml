@@ -59,23 +59,24 @@ jobs:
       - name: Collect package
         run: |
           mkdir -p dist
-          find sdk/bin -type f \( -name '*.apk' -o -name '*.ipk' \) -exec cp {} dist/ \;
+          find sdk/bin -type f -name 'luci-app-cf-optimize*' -exec cp {} dist/ \;
           ls -la dist/
+          file dist/*
 
       - name: Inspect package contents
         run: |
-          for p in dist/*; do
+          for p in dist/luci-app-cf-optimize*; do
             echo "===== $p ====="
-            case "$p" in
-              *.ipk)
-                ar t "$p"
-                echo "--- data.tar.* ---"
-                ar p "$p" data.tar.gz | tar -tzvf - 2>/dev/null || ar p "$p" data.tar.zst | tar --zstd -tzvf - 2>/dev/null
-                ;;
-              *.apk)
-                tar -tzvf "$p"
-                ;;
-            esac
+            if tar --zstd -tf "$p" >/dev/null 2>&1; then
+              tar --zstd -tvf "$p"
+            elif tar -tf "$p" >/dev/null 2>&1; then
+              tar -tvf "$p"
+            elif ar t "$p" >/dev/null 2>&1; then
+              ar t "$p"
+              ar p "$p" data.tar.gz 2>/dev/null | tar -tzvf -
+            else
+              echo "(无法识别包格式)"
+            fi
             echo
           done
 

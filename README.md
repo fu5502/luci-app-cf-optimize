@@ -27,8 +27,8 @@ Makefile  → OpenWrt/ImmortalWrt 打包（.ipk / .apk）
 
 | 包 | 适用系统 | 包管理器 | 安装命令 |
 | --- | --- | --- | --- |
-| `luci-app-cf-optimize_1.0.0-1_all.apk` | ImmortalWrt 25.12（apk） | `apk` | `apk add --allow-untrusted ./luci-app-cf-optimize_1.0.0-1_all.apk` |
-| `luci-app-cf-optimize_1.0.0-1_all.ipk` | OpenWrt 24.10 / ImmortalWrt 24.10（opkg） | `opkg` | `opkg install ./luci-app-cf-optimize_1.0.0-1_all.ipk` |
+| `luci-app-cf-optimize-1.0.0-r1.apk` | ImmortalWrt 25.12（apk） | `apk` | `apk add --allow-untrusted ./luci-app-cf-optimize-1.0.0-r1.apk` |
+| `luci-app-cf-optimize_1.0.0-r1_all.ipk` | OpenWrt 24.10 / ImmortalWrt 24.10（opkg） | `opkg` | `opkg install ./luci-app-cf-optimize_1.0.0-r1_all.ipk` |
 
 安装完成后 rpcd / uhttpd 会被自动重启，LuCI 菜单「服务 → CF 节点优选」随即生效（安装脚本已内置 `rpcd restart`，无需手动执行）。
 
