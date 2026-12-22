@@ -1,0 +1,118 @@
+name: Build package
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ImmortalWrt 25.12 apk
+            base_url: https://downloads.immortalwrt.org/releases/25.12.2/targets/x86/64/
+            sdk_grep: 'immortalwrt-sdk-[a-zA-Z0-9_.-]*\.tar\.(zst|xz)'
+            pkg_ext: apk
+          - name: OpenWrt 24.10 ipk
+            base_url: https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/
+            sdk_grep: 'openwrt-sdk-[a-zA-Z0-9_.-]*\.tar\.(zst|xz)'
+            pkg_ext: ipk
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve SDK download URL
+        id: sdk
+        run: |
+          FILE=$(curl -fsSL "${{ matrix.base_url }}" | grep -oE "${{ matrix.sdk_grep }}" | head -1)
+          if [ -z "$FILE" ]; then echo "无法解析 SDK 文件名" >&2; exit 1; fi
+          URL="${{ matrix.base_url }}$FILE"
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "SDK: $URL"
+
+      - name: Download and extract SDK
+        run: |
+          mkdir -p sdk
+          curl -fL --retry 3 -o sdk.tar.zst "${{ steps.sdk.outputs.url }}"
+          tar -xf sdk.tar.zst -C sdk --strip-components=1
+          rm -f sdk.tar.zst
+          ls sdk | head
+
+      - name: Copy package source into SDK
+        run: |
+          mkdir -p sdk/package/luci-app-cf-optimize
+          cp Makefile sdk/package/luci-app-cf-optimize/
+          cp -r root htdocs sdk/package/luci-app-cf-optimize/
+          ls -la sdk/package/luci-app-cf-optimize/
+
+      - name: Build package
+        run: |
+          cd sdk
+          make defconfig
+          make package/luci-app-cf-optimize/compile V=s -j"$(nproc)"
+
+      - name: Collect package
+        run: |
+          mkdir -p dist
+          find sdk/bin -type f \( -name '*.apk' -o -name '*.ipk' \) -exec cp {} dist/ \;
+          ls -la dist/
+
+      - name: Inspect package contents
+        run: |
+          for p in dist/*; do
+            echo "===== $p ====="
+            case "$p" in
+              *.ipk)
+                ar t "$p"
+                echo "--- data.tar.* ---"
+                ar p "$p" data.tar.gz | tar -tzvf - 2>/dev/null || ar p "$p" data.tar.zst | tar --zstd -tzvf - 2>/dev/null
+                ;;
+              *.apk)
+                tar -tzvf "$p"
+                ;;
+            esac
+            echo
+          done
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist
+          if-no-files-found: error
+
+  release:
+    name: Create Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Compute SHA256SUMS
+        run: |
+          cd dist
+          sha256sum *.apk *.ipk > SHA256SUMS.txt
+          echo "===== SHA256SUMS ====="
+          cat SHA256SUMS.txt
+          ls -la
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            dist/*.apk dist/*.ipk dist/SHA256SUMS.txt \
+            --title "${{ github.ref_name }}" \
+            --generate-notes

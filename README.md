@@ -18,14 +18,35 @@
 ```
 root/     → 对应路由器 /
 htdocs/   → 对应路由器 /www/
+Makefile  → OpenWrt/ImmortalWrt 打包（.ipk / .apk）
 ```
 
-## 安装
+## 从 GitHub Releases 安装（推荐）
+
+每个 `v*` tag 会自动构建两个可直接安装的包（见 [Releases](https://github.com/fu5502/luci-app-cf-optimize/releases)）：
+
+| 包 | 适用系统 | 包管理器 | 安装命令 |
+| --- | --- | --- | --- |
+| `luci-app-cf-optimize_1.0.0-1_all.apk` | ImmortalWrt 25.12（apk） | `apk` | `apk add --allow-untrusted ./luci-app-cf-optimize_1.0.0-1_all.apk` |
+| `luci-app-cf-optimize_1.0.0-1_all.ipk` | OpenWrt 24.10 / ImmortalWrt 24.10（opkg） | `opkg` | `opkg install ./luci-app-cf-optimize_1.0.0-1_all.ipk` |
+
+安装完成后 rpcd / uhttpd 会被自动重启，LuCI 菜单「服务 → CF 节点优选」随即生效（安装脚本已内置 `rpcd restart`，无需手动执行）。
+
+依赖项（`ucode`、`ucode-mod-fs`、`ucode-mod-uci`、`rpcd`、`rpcd-mod-ucode`、`curl`、`ip-full`、`ca-bundle`）会由包管理器自动安装；其中 `ip-full`（含 `ip netns`，直连通道必需，`ip-tiny` 不含）与 `curl` 通常不在默认镜像里，安装时会被一并拉取。
+
+### 首次下载 CloudflareST 测速核心
+
+本包不含 `CloudflareST` 二进制（保持通用全架构，仅几十 KB）。首次安装后，任选其一：
+
+1. **页面一键下载（推荐）**：LuCI「服务 → CF 节点优选 → 参数与定时 → 检查更新」，插件会按当前 CPU 架构自动下载对应 `cfst_linux_<arch>.tar.gz` 并放到 `/root/cf_optimize/CloudflareST`。
+2. **手动放置**：从 [XIU2/CloudflareSpeedTest Releases](https://github.com/XIU2/CloudflareSpeedTest/releases) 下载对应架构的 `cfst_linux_<arch>.tar.gz`，解压后把可执行文件放到 `/root/cf_optimize/CloudflareST` 并 `chmod +x`。
+
+## 从源码安装（开发 / 不打包）
 
 把 `root/` 与 `htdocs/` 下的文件按对应路径放到路由器上（例如 `scp`），然后：
 
 ```sh
-# 注册 rpcd 插件（新增 ucode 插件必须重启 rpcd）
+# 注册 rpcd 插件（新增 ucode 插件必须重启 rpcd，reload 不会注册新对象）
 /etc/init.d/rpcd restart
 # 刷新 LuCI 缓存
 rm -rf /tmp/luci-modulecache /tmp/luci-indexcache*
@@ -33,14 +54,32 @@ rm -rf /tmp/luci-modulecache /tmp/luci-indexcache*
 /etc/init.d/uhttpd restart
 ```
 
-首次使用请在 LuCI「服务 → CF 节点优选」里配置。
+## 升级
+
+升级直接安装新版 `.apk` / `.ipk` 即可（`apk add --allow-untrusted` / `opkg install` 会自动覆盖旧文件并保留配置文件）：
+
+- 配置文件 `/etc/config/cf_optimize` 为 conffile，升级时保留你已修改的配置。
+- 运行态数据 `/root/cf_optimize/`（`CloudflareST`、`ip_custom.txt`、`result.csv`、`state.json`、`history.json`）与 `/etc/cf_optimize.secret`（Telegram Token）均不在包内，升级不受影响、不会被覆盖。
 
 ## 卸载
 
-删除以下文件即可（按需先备份配置）：
+### 通过包管理器卸载
+
+```sh
+# ImmortalWrt 25.12（apk）
+apk del luci-app-cf-optimize
+
+# OpenWrt 24.10（opkg）
+opkg remove luci-app-cf-optimize
+```
+
+> 卸载后配置文件 `/etc/config/cf_optimize`（conffile）与运行态数据 `/root/cf_optimize/`、`/etc/cf_optimize.secret` 会保留；如要彻底清除，请手动删除，见下。
+
+### 手动彻底清除
 
 ```sh
 rm -f /etc/config/cf_optimize
+rm -f /etc/cf_optimize.secret
 rm -rf /root/cf_optimize /usr/share/cf_optimize
 rm -f /usr/share/rpcd/ucode/cf_optimize
 rm -f /usr/share/rpcd/acl.d/luci-app-cf_optimize.json
